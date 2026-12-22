@@ -27,6 +27,7 @@ export default function GoalCard(props: Props) {
 
   return (
     <Container key={goal.id} onClick={onClick}>
+      {goal.icon && <GoalIcon>{goal.icon}</GoalIcon>}
       <TargetAmount>${goal.targetAmount}</TargetAmount>
       <TargetDate>{asLocaleDateString(goal.targetDate)}</TargetDate>
     </Container>
@@ -48,6 +49,11 @@ const Container = styled(Card)`
 `
 const TargetAmount = styled.h2`
   font-size: 2rem;
+`
+
+const GoalIcon = styled.span`
+  font-size: 5.5rem;
+  line-height: 1.2;
 `
 
 const TargetDate = styled.h4`

@@ -3,6 +3,7 @@ import { faDollarSign, IconDefinition } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { MaterialUiPickersDate } from '@material-ui/pickers/typings/date'
 import 'date-fns'
+import { BaseEmoji } from 'emoji-mart'
 import React, { useEffect, useState } from 'react'
 import styled from 'styled-components'
 import { updateGoal as updateGoalApi } from '../../../api/lib'
@@ -10,7 +11,10 @@ import { Goal } from '../../../api/types'
 import { selectGoalsMap, updateGoal as updateGoalRedux } from '../../../store/goalsSlice'
 import { useAppDispatch, useAppSelector } from '../../../store/hooks'
 import DatePicker from '../../components/DatePicker'
+import EmojiPicker from '../../components/EmojiPicker'
 import { Theme } from '../../components/Theme'
+import AddIconButton from './AddIconButton'
+import GoalIcon from './GoalIcon'
 
 type Props = { goal: Goal }
 export function GoalManager(props: Props) {
@@ -21,6 +25,8 @@ export function GoalManager(props: Props) {
   const [name, setName] = useState<string | null>(null)
   const [targetDate, setTargetDate] = useState<Date | null>(null)
   const [targetAmount, setTargetAmount] = useState<number | null>(null)
+  const [emojiPickerIsOpen, setEmojiPickerIsOpen] = useState(false)
+  const [iconSaveError, setIconSaveError] = useState(false)
 
   useEffect(() => {
     setName(props.goal.name)
@@ -37,11 +43,33 @@ export function GoalManager(props: Props) {
     setName(goal.name)
   }, [goal.name])
 
+  useEffect(() => {
+    setEmojiPickerIsOpen(false)
+    setIconSaveError(false)
+  }, [props.goal.id])
+
+  const toggleEmojiPicker = (event: React.MouseEvent) => {
+    event.stopPropagation()
+    setEmojiPickerIsOpen((open) => !open)
+  }
+
+  const pickEmojiOnClick = async (emoji: BaseEmoji, event: React.MouseEvent) => {
+    event.stopPropagation()
+    if (!emoji.native) return
+
+    const updatedGoal: Goal = { ...goal, icon: emoji.native }
+    dispatch(updateGoalRedux(updatedGoal))
+    setEmojiPickerIsOpen(false)
+    setIconSaveError(false)
+    const saved = await updateGoalApi(goal.id, updatedGoal)
+    if (!saved) setIconSaveError(true)
+  }
+
   const updateNameOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const nextName = event.target.value
     setName(nextName)
     const updatedGoal: Goal = {
-      ...props.goal,
+      ...goal,
       name: nextName,
     }
     dispatch(updateGoalRedux(updatedGoal))
@@ -52,7 +80,7 @@ export function GoalManager(props: Props) {
     const nextTargetAmount = parseFloat(event.target.value)
     setTargetAmount(nextTargetAmount)
     const updatedGoal: Goal = {
-      ...props.goal,
+      ...goal,
       name: name ?? props.goal.name,
       targetDate: targetDate ?? props.goal.targetDate,
       targetAmount: nextTargetAmount,
@@ -65,7 +93,7 @@ export function GoalManager(props: Props) {
     if (date != null) {
       setTargetDate(date)
       const updatedGoal: Goal = {
-        ...props.goal,
+        ...goal,
         name: name ?? props.goal.name,
         targetDate: date ?? props.goal.targetDate,
         targetAmount: targetAmount ?? props.goal.targetAmount,
@@ -78,6 +106,17 @@ export function GoalManager(props: Props) {
   return (
     <GoalManagerContainer>
       <NameInput value={name ?? ''} onChange={updateNameOnChange} />
+
+      <IconControls>
+        <AddIconButton hasIcon={!!goal.icon} onClick={toggleEmojiPicker} />
+        {goal.icon && <GoalIcon icon={goal.icon} onClick={toggleEmojiPicker} />}
+        {emojiPickerIsOpen && (
+          <EmojiPickerContainer onClick={(event) => event.stopPropagation()}>
+            <EmojiPicker onClick={pickEmojiOnClick} />
+          </EmojiPickerContainer>
+        )}
+      </IconControls>
+      {iconSaveError && <span role="alert">The icon could not be saved. Please select it again to retry.</span>}
 
       <Group>
         <Field name="Target Date" icon={faCalendarAlt} />
@@ -111,9 +150,18 @@ export function GoalManager(props: Props) {
 }
 
 type FieldProps = { name: string; icon: IconDefinition }
-type AddIconButtonContainerProps = { shouldShow: boolean }
-type GoalIconContainerProps = { shouldShow: boolean }
-type EmojiPickerContainerProps = { isOpen: boolean; hasIcon: boolean }
+
+const IconControls = styled.div`
+  position: relative;
+`
+
+const EmojiPickerContainer = styled.div`
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  max-width: min(350px, 75vw);
+`
 
 const Field = (props: FieldProps) => (
   <FieldContainer>
